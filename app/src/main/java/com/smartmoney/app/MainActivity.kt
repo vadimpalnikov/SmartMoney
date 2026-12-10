@@ -144,6 +144,11 @@ fun SmartMoneyApp() {
     var tab by remember { mutableStateOf("Главная") }
     var showAdd by remember { mutableStateOf(false) }
     var editingIndex by remember { mutableIntStateOf(-1) }
+    var period by remember { mutableStateOf("Всё время") }
+    var rangeStart by remember { mutableLongStateOf(dayStart(System.currentTimeMillis())) }
+    var rangeEnd by remember { mutableLongStateOf(dayStart(System.currentTimeMillis())) }
+    var showRangePicker by remember { mutableStateOf(false) }
+    var rangeStep by remember { mutableIntStateOf(0) }
 
     MaterialTheme {
         Scaffold(
