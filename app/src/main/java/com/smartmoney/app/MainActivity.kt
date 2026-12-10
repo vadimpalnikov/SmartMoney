@@ -167,6 +167,8 @@ fun SmartMoneyApp() {
     var rangeEnd by remember { mutableLongStateOf(dayStart(System.currentTimeMillis())) }
     var showRangePicker by remember { mutableStateOf(false) }
     var rangeStep by remember { mutableIntStateOf(0) }
+    val expenseCategories = remember { mutableStateListOf<String>().apply { addAll(loadCategories(context, EXPENSE_CATEGORIES_KEY, defaultExpenseCategories)) } }
+    val incomeCategories = remember { mutableStateListOf<String>().apply { addAll(loadCategories(context, INCOME_CATEGORIES_KEY, defaultIncomeCategories)) } }
 
     MaterialTheme {
         Scaffold(
