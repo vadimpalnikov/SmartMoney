@@ -450,7 +450,7 @@ private fun CategoryManagerDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Готово", color = Cyan) }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Готово", color = Cyan) } }
     )
 
     editingName?.let { old ->
