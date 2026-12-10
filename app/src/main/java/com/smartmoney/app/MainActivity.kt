@@ -336,11 +336,11 @@ fun SmartMoneyApp() {
                         MonefyImportPanel(
                             importedHashes = preferences.getString("monefy_import_hashes", "")?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
                             onImport = { preview ->
-                                val sourceMap = preview.accounts.associate { it.id to it.title }
+                                val sourceMap = preview.accounts.associate { it.id to it.name }
                                 preview.accounts.forEach { account ->
-                                    if (account.title !in fundingSources) fundingSources.add(account.title)
+                                    if (account.name !in fundingSources) fundingSources.add(account.name)
                                     if (account.currency in currencies) {
-                                        val k = balanceKey(account.title, account.currency)
+                                        val k = balanceKey(account.name, account.currency)
                                         openingBalances[k] = (openingBalances[k] ?: 0.0) + account.opening
                                     }
                                 }
