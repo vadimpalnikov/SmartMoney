@@ -268,6 +268,37 @@ fun SmartMoneyApp() {
         onSave = { operations.add(0, it); saveOperations(context, operations); showAdd = false }
     )
 
+    if (showRangePicker) {
+        key(rangeStep) {
+            val pickerState = rememberDatePickerState(initialSelectedDateMillis = if (rangeStep == 0) rangeStart else rangeEnd)
+            DatePickerDialog(
+                onDismissRequest = { showRangePicker = false; period = "Всё время" },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val chosen = pickerState.selectedDateMillis ?: System.currentTimeMillis()
+                        if (rangeStep == 0) {
+                            rangeStart = chosen
+                            rangeStep = 1
+                        } else {
+                            if (chosen < rangeStart) {
+                                val oldStart = rangeStart
+                                rangeStart = chosen
+                                rangeEnd = oldStart
+                            } else rangeEnd = chosen
+                            showRangePicker = false
+                        }
+                    }) { Text(if (rangeStep == 0) "Далее" else "Готово", color = Cyan) }
+                },
+                dismissButton = { TextButton(onClick = { showRangePicker = false; period = "Всё время" }) { Text("Отмена", color = Muted) } }
+            ) {
+                Column(Modifier.background(CardBlue)) {
+                    Text(if (rangeStep == 0) "Начало периода" else "Конец периода", color = White, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                    DatePicker(state = pickerState, title = null, headline = null, showModeToggle = false)
+                }
+            }
+        }
+    }
+
     if (editingIndex >= 0 && editingIndex < operations.size) {
         val current = operations[editingIndex]
         AddOperationDialog(
