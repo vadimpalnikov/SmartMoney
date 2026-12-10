@@ -48,11 +48,12 @@ private val Muted = Color(0xFF91A8BD)
 private const val PREFS = "smart_money_data"
 private const val KEY = "operations"
 private val currencies = listOf("UAH", "USD", "EUR")
-private val sources = listOf("Карта", "Наличные")
+private val defaultSources = listOf("Карта", "Наличные")
 private val defaultExpenseCategories = listOf("Продукты", "Транспорт", "Дом", "Здоровье", "Покупки", "Развлечения", "Другое")
 private val defaultIncomeCategories = listOf("Зарплата", "Подарки", "Дополнительный доход", "Инвестиции", "Другое")
 private const val EXPENSE_CATEGORIES_KEY = "expense_categories"
 private const val INCOME_CATEGORIES_KEY = "income_categories"
+private const val SOURCES_KEY = "funding_sources"
 
 private fun loadCategories(context: Context, key: String, defaults: List<String>): List<String> {
     val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null) ?: return defaults
@@ -61,6 +62,8 @@ private fun loadCategories(context: Context, key: String, defaults: List<String>
         (0 until array.length()).map { array.getString(it) }.filter { it.isNotBlank() }.distinct().ifEmpty { defaults }
     } catch (_: Exception) { defaults }
 }
+
+private fun loadSources(context: Context): List<String> = loadCategories(context, SOURCES_KEY, defaultSources)
 
 private fun saveCategories(context: Context, key: String, categories: List<String>) {
     val array = JSONArray()
@@ -170,6 +173,8 @@ fun SmartMoneyApp() {
     var rangeStep by remember { mutableIntStateOf(0) }
     val expenseCategories = remember { mutableStateListOf<String>().apply { addAll(loadCategories(context, EXPENSE_CATEGORIES_KEY, defaultExpenseCategories)) } }
     val incomeCategories = remember { mutableStateListOf<String>().apply { addAll(loadCategories(context, INCOME_CATEGORIES_KEY, defaultIncomeCategories)) } }
+    val fundingSources = remember { mutableStateListOf<String>().apply { addAll(loadSources(context)) } }
+    var searchQuery by remember { mutableStateOf("") }
 
     MaterialTheme {
         Scaffold(
@@ -244,6 +249,18 @@ fun SmartMoneyApp() {
                     "Операции" -> {
                         SectionTitle("История операций")
                         Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = searchQuery, onValueChange = { searchQuery = it },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            label = { Text("Поиск по описанию") },
+                            trailingIcon = { if (searchQuery.isNotEmpty()) TextButton(onClick = { searchQuery = "" }) { Text("Очистить", color = Cyan) } },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = White, unfocusedTextColor = White,
+                                focusedBorderColor = Cyan, unfocusedBorderColor = Muted,
+                                focusedLabelColor = Cyan, unfocusedLabelColor = Muted, cursorColor = Cyan
+                            )
+                        )
+                        Spacer(Modifier.height(12.dp))
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("День", "Неделя", "Месяц", "Год", "Интервал", "Всё время").forEach { item ->
                                 FilterChip(
@@ -269,8 +286,9 @@ fun SmartMoneyApp() {
                                 "Всё время" -> true
                                 else -> op.timestamp >= periodStart(period)
                             }
-                        }.sortedByDescending { it.timestamp }
-                        if (filtered.isEmpty()) EmptyState("За выбранный период операций нет.")
+                        }.filter { op -> searchQuery.isBlank() || op.note.contains(searchQuery.trim(), ignoreCase = true) }
+                            .sortedByDescending { it.timestamp }
+                        if (filtered.isEmpty()) EmptyState(if (searchQuery.isNotBlank()) "По этому описанию ничего не найдено." else "За выбранный период операций нет.")
                         else filtered.forEach { op ->
                             OperationRow(op) { editingIndex = operations.indexOf(op) }
                             Spacer(Modifier.height(8.dp))
@@ -287,6 +305,11 @@ fun SmartMoneyApp() {
     if (showAdd) AddOperationDialog(
         expenseCategories = expenseCategories,
         incomeCategories = incomeCategories,
+        fundingSources = fundingSources,
+        onRenameSource = { old, new ->
+            operations.indices.forEach { i -> if (operations[i].source == old) operations[i] = operations[i].copy(source = new) }
+            saveOperations(context, operations)
+        },
         onRenameCategory = { old, new, income ->
             operations.indices.forEach { i ->
                 val op = operations[i]
@@ -335,6 +358,11 @@ fun SmartMoneyApp() {
             initialOperation = current, title = "Редактировать операцию",
             expenseCategories = expenseCategories,
             incomeCategories = incomeCategories,
+            fundingSources = fundingSources,
+            onRenameSource = { old, new ->
+                operations.indices.forEach { i -> if (operations[i].source == old) operations[i] = operations[i].copy(source = new) }
+                saveOperations(context, operations)
+            },
             onRenameCategory = { old, new, income ->
                 operations.indices.forEach { i ->
                     val op = operations[i]
@@ -493,11 +521,74 @@ private fun CategoryManagerDialog(
 }
 
 @Composable
+private fun SourceManagerDialog(
+    sources: List<String>,
+    onDismiss: () -> Unit,
+    onAdd: (String) -> Unit,
+    onRename: (String, String) -> Unit,
+    onDelete: (String) -> Unit
+) {
+    var newName by remember { mutableStateOf("") }
+    var editingName by remember { mutableStateOf<String?>(null) }
+    var editedName by remember { mutableStateOf("") }
+    var deletingName by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = CardBlue,
+        title = { Text("Источники финансирования", color = White) },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = newName, onValueChange = { newName = it }, label = { Text("Новый источник") },
+                        singleLine = true, modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedBorderColor = Cyan, unfocusedBorderColor = Muted, focusedLabelColor = Cyan, unfocusedLabelColor = Muted)
+                    )
+                    TextButton(enabled = newName.isNotBlank() && newName.trim() !in sources,
+                        onClick = { onAdd(newName.trim()); newName = "" }) { Text("Добавить", color = Cyan) }
+                }
+                sources.forEach { name ->
+                    Row(Modifier.fillMaxWidth().background(Navy, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, color = White, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { editingName = name; editedName = name }) { Text("Изм.", color = Cyan) }
+                        TextButton(enabled = sources.size > 1, onClick = { deletingName = name }) { Text("×", color = Red) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Готово", color = Cyan) } }
+    )
+    editingName?.let { old ->
+        AlertDialog(
+            onDismissRequest = { editingName = null }, containerColor = CardBlue,
+            title = { Text("Переименовать источник", color = White) },
+            text = {
+                OutlinedTextField(value = editedName, onValueChange = { editedName = it }, label = { Text("Название") }, singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedBorderColor = Cyan, unfocusedBorderColor = Muted, focusedLabelColor = Cyan, unfocusedLabelColor = Muted))
+            },
+            confirmButton = { TextButton(enabled = editedName.isNotBlank() && (editedName.trim() == old || editedName.trim() !in sources),
+                onClick = { if (editedName.trim() != old) onRename(old, editedName.trim()); editingName = null }) { Text("Сохранить", color = Cyan) } },
+            dismissButton = { TextButton(onClick = { editingName = null }) { Text("Отмена", color = Muted) } }
+        )
+    }
+    deletingName?.let { name ->
+        AlertDialog(
+            onDismissRequest = { deletingName = null }, containerColor = CardBlue,
+            title = { Text("Удалить источник?", color = White) },
+            text = { Text("Старые операции останутся в истории с прежним названием источника.") },
+            confirmButton = { TextButton(onClick = { onDelete(name); deletingName = null }) { Text("Удалить", color = Red) } },
+            dismissButton = { TextButton(onClick = { deletingName = null }) { Text("Отмена", color = Muted) } }
+        )
+    }
+}
+
+@Composable
 private fun AddOperationDialog(
     onDismiss: () -> Unit,
     onSave: (MoneyOperation) -> Unit,
     expenseCategories: MutableList<String>,
     incomeCategories: MutableList<String>,
+    fundingSources: MutableList<String>,
+    onRenameSource: (String, String) -> Unit,
     onRenameCategory: (String, String, Boolean) -> Unit,
     initialOperation: MoneyOperation? = null,
     title: String = "Новая операция"
@@ -512,6 +603,7 @@ private fun AddOperationDialog(
     var currencyOpen by remember { mutableStateOf(false) }
     var sourceOpen by remember { mutableStateOf(false) }
     var manageCategoriesOpen by remember { mutableStateOf(false) }
+    var manageSourcesOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     val categories = if (isIncome) incomeCategories else expenseCategories
@@ -591,12 +683,11 @@ private fun AddOperationDialog(
                         onDismissRequest = { sourceOpen = false },
                         modifier = Modifier.background(CardBlue)
                     ) {
-                        sources.forEach { item ->
-                            DropdownMenuItem(
-                                text = { Text(item, color = White) },
-                                onClick = { source = item; sourceOpen = false }
-                            )
+                        fundingSources.forEach { item ->
+                            DropdownMenuItem(text = { Text(item, color = White) }, onClick = { source = item; sourceOpen = false })
                         }
+                        HorizontalDivider(color = Muted.copy(alpha = 0.4f))
+                        DropdownMenuItem(text = { Text("＋ Управление источниками", color = Cyan) }, onClick = { sourceOpen = false; manageSourcesOpen = true })
                     }
                 }
                 Box {
@@ -635,6 +726,28 @@ private fun AddOperationDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = Muted) } }
     )
+
+    if (manageSourcesOpen) {
+        SourceManagerDialog(
+            sources = fundingSources,
+            onDismiss = { manageSourcesOpen = false },
+            onAdd = { name -> if (name !in fundingSources) { fundingSources.add(name); saveCategories(context, SOURCES_KEY, fundingSources) } },
+            onRename = { old, new ->
+                val index = fundingSources.indexOf(old)
+                if (index >= 0 && new !in fundingSources) {
+                    fundingSources[index] = new
+                    saveCategories(context, SOURCES_KEY, fundingSources)
+                    onRenameSource(old, new)
+                    if (source == old) source = new
+                }
+            },
+            onDelete = { name ->
+                fundingSources.remove(name)
+                saveCategories(context, SOURCES_KEY, fundingSources)
+                if (source == name) source = fundingSources.firstOrNull() ?: "Наличные"
+            }
+        )
+    }
 
     if (manageCategoriesOpen) {
         CategoryManagerDialog(
