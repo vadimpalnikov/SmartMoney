@@ -34,11 +34,6 @@ jobs:
             "build-tools;35.0.0" \
             "platform-tools"
 
-      - name: Install launcher icon
-        run: |
-          unzip -o SmartMoney_icon_pack.zip -d /tmp/smicon
-          cp -R /tmp/smicon/SmartMoney_icon_pack/app/src/main/res/. app/src/main/res/
-
       - name: Build APK and AAB
         run: gradle --no-daemon :app:assembleDebug :app:bundleRelease
 
