@@ -223,8 +223,34 @@ fun SmartMoneyApp() {
                     "Операции" -> {
                         SectionTitle("История операций")
                         Spacer(Modifier.height(12.dp))
-                        if (operations.isEmpty()) EmptyState("История пока пуста.\nНажмите +, чтобы добавить операцию.")
-                        else operations.forEach { op ->
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("День", "Неделя", "Месяц", "Год", "Интервал", "Всё время").forEach { item ->
+                                FilterChip(
+                                    selected = period == item,
+                                    onClick = {
+                                        if (item == "Интервал") {
+                                            period = item
+                                            showRangePicker = true
+                                            rangeStep = 0
+                                        } else period = item
+                                    },
+                                    label = { Text(item) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = Cyan, selectedLabelColor = Navy, labelColor = White
+                                    )
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        val filtered = operations.filter { op ->
+                            when (period) {
+                                "Интервал" -> op.timestamp >= dayStart(rangeStart) && op.timestamp < dayStart(rangeEnd) + 86400000L
+                                "Всё время" -> true
+                                else -> op.timestamp >= periodStart(period)
+                            }
+                        }.sortedByDescending { it.timestamp }
+                        if (filtered.isEmpty()) EmptyState("За выбранный период операций нет.")
+                        else filtered.forEach { op ->
                             OperationRow(op) { editingIndex = operations.indexOf(op) }
                             Spacer(Modifier.height(8.dp))
                         }
