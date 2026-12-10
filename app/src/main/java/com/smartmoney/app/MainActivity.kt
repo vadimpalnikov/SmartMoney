@@ -155,6 +155,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SmartMoneyApp() {
     val context = LocalContext.current
