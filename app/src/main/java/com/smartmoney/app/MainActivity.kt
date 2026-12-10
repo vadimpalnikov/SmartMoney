@@ -54,6 +54,23 @@ private val defaultIncomeCategories = listOf("Зарплата", "Подарки
 private const val EXPENSE_CATEGORIES_KEY = "expense_categories"
 private const val INCOME_CATEGORIES_KEY = "income_categories"
 private const val SOURCES_KEY = "funding_sources"
+private const val OPENING_BALANCES_KEY = "opening_balances"
+
+private fun balanceKey(source: String, currency: String) = "$source|$currency"
+
+private fun loadOpeningBalances(context: Context): MutableMap<String, Double> {
+    val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(OPENING_BALANCES_KEY, null) ?: return mutableMapOf()
+    return try {
+        val json = JSONObject(raw)
+        json.keys().asSequence().associateWith { json.optDouble(it, 0.0) }.toMutableMap()
+    } catch (_: Exception) { mutableMapOf() }
+}
+
+private fun saveOpeningBalances(context: Context, balances: Map<String, Double>) {
+    val json = JSONObject()
+    balances.forEach { (key, value) -> json.put(key, value) }
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(OPENING_BALANCES_KEY, json.toString()).apply()
+}
 
 private fun loadCategories(context: Context, key: String, defaults: List<String>): List<String> {
     val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null) ?: return defaults
@@ -177,6 +194,7 @@ fun SmartMoneyApp() {
     val incomeCategories = remember { mutableStateListOf<String>().apply { addAll(loadCategories(context, INCOME_CATEGORIES_KEY, defaultIncomeCategories)) } }
     val fundingSources = remember { mutableStateListOf<String>().apply { addAll(loadSources(context)) } }
     var searchQuery by remember { mutableStateOf("") }
+    val openingBalances = remember { mutableStateMapOf<String, Double>().apply { putAll(loadOpeningBalances(context)) } }
 
     MaterialTheme {
         Scaffold(
@@ -221,7 +239,8 @@ fun SmartMoneyApp() {
                         Text("Балансы по валютам", color = Muted, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
                         currencies.forEach { currency ->
-                            val balance = operations.filter { it.currency == currency }.sumOf { if (it.isIncome) it.amount else -it.amount }
+                            val balance = operations.filter { it.currency == currency }.sumOf { if (it.isIncome) it.amount else -it.amount } +
+                                fundingSources.sumOf { openingBalances[balanceKey(it, currency)] ?: 0.0 }
                             BalanceCard(balance, currency)
                             Spacer(Modifier.height(10.dp))
                         }
@@ -231,8 +250,9 @@ fun SmartMoneyApp() {
                         val sourceNames = (fundingSources.toList() + operations.map { it.source }).distinct()
                         sourceNames.forEach { sourceName ->
                             val sourceBalances = currencies.associateWith { currency ->
-                                operations.filter { it.source == sourceName && it.currency == currency }
-                                    .sumOf { if (it.isIncome) it.amount else -it.amount }
+                                (openingBalances[balanceKey(sourceName, currency)] ?: 0.0) +
+                                    operations.filter { it.source == sourceName && it.currency == currency }
+                                        .sumOf { if (it.isIncome) it.amount else -it.amount }
                             }
                             SourceBalanceCard(sourceName, sourceBalances)
                             Spacer(Modifier.height(10.dp))
@@ -311,7 +331,44 @@ fun SmartMoneyApp() {
                         }
                     }
                     "Бюджет" -> EmptyState("Бюджеты и финансовые цели добавим следующим этапом.")
-                    else -> EmptyState("Настройки приложения добавим следующим этапом.")
+                    "Настройки" -> {
+                        SectionTitle("Начальные балансы")
+                        Spacer(Modifier.height(8.dp))
+                        Text("Укажи, сколько денег уже есть в каждом источнике. Эти суммы прибавляются к операциям.", color = Muted, fontSize = 13.sp)
+                        Spacer(Modifier.height(12.dp))
+                        fundingSources.forEach { sourceName ->
+                            Column(Modifier.fillMaxWidth().background(CardBlue, RoundedCornerShape(18.dp)).padding(14.dp)) {
+                                Text(sourceName, color = White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                                Spacer(Modifier.height(8.dp))
+                                currencies.forEach { currency ->
+                                    val key = balanceKey(sourceName, currency)
+                                    OutlinedTextField(
+                                        value = openingBalances[key]?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: "",
+                                        onValueChange = { raw ->
+                                            val normalized = raw.filter { it.isDigit() || it == '.' }
+                                            if (normalized.count { it == '.' } <= 1) {
+                                                val value = normalized.toDoubleOrNull() ?: 0.0
+                                                openingBalances[key] = value
+                                                saveOpeningBalances(context, openingBalances)
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                        label = { Text("Начальный баланс • $currency") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedTextColor = White, unfocusedTextColor = White,
+                                            focusedBorderColor = Cyan, unfocusedBorderColor = Muted,
+                                            focusedLabelColor = Cyan, unfocusedLabelColor = Muted,
+                                            cursorColor = Cyan
+                                        )
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                        }
+                    }
+                    else -> EmptyState("Раздел пока не настроен.")
                 }
                 Spacer(Modifier.height(90.dp))
             }
