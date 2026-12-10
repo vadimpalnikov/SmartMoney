@@ -284,6 +284,15 @@ fun SmartMoneyApp() {
     }
 
     if (showAdd) AddOperationDialog(
+        expenseCategories = expenseCategories,
+        incomeCategories = incomeCategories,
+        onRenameCategory = { old, new, income ->
+            operations.indices.forEach { i ->
+                val op = operations[i]
+                if (op.isIncome == income && op.category == old) operations[i] = op.copy(category = new)
+            }
+            saveOperations(context, operations)
+        },
         onDismiss = { showAdd = false },
         onSave = { operations.add(0, it); saveOperations(context, operations); showAdd = false }
     )
@@ -323,6 +332,15 @@ fun SmartMoneyApp() {
         val current = operations[editingIndex]
         AddOperationDialog(
             initialOperation = current, title = "Редактировать операцию",
+            expenseCategories = expenseCategories,
+            incomeCategories = incomeCategories,
+            onRenameCategory = { old, new, income ->
+                operations.indices.forEach { i ->
+                    val op = operations[i]
+                    if (op.isIncome == income && op.category == old) operations[i] = op.copy(category = new)
+                }
+                saveOperations(context, operations)
+            },
             onDismiss = { editingIndex = -1 },
             onSave = {
                 operations[editingIndex] = it.copy(timestamp = current.timestamp)
