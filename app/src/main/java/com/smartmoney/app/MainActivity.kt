@@ -426,6 +426,7 @@ private fun AddOperationDialog(
     var currencyOpen by remember { mutableStateOf(false) }
     var sourceOpen by remember { mutableStateOf(false) }
     var manageCategoriesOpen by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     val categories = if (isIncome) incomeCategories else expenseCategories
     val parsed = amount.toDoubleOrNull()
@@ -527,6 +528,11 @@ private fun AddOperationDialog(
                     )
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.background(CardBlue)) {
                         categories.forEach { item -> DropdownMenuItem(text = { Text(item, color = White) }, onClick = { category = item; menuOpen = false }) }
+                        HorizontalDivider(color = Muted.copy(alpha = 0.4f))
+                        DropdownMenuItem(
+                            text = { Text("＋ Управление категориями", color = Cyan) },
+                            onClick = { menuOpen = false; manageCategoriesOpen = true }
+                        )
                     }
                 }
                 OutlinedTextField(
