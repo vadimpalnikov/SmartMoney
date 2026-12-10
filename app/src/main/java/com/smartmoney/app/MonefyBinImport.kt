@@ -59,14 +59,16 @@ internal object MonefyBinImport {
             }}
             val tx=mutableListOf<Tx>();var delTx=0
             db.rawQuery("SELECT _id,account_id,amount,amountCents,category_id,createdOn,note,deletedOn FROM transactions",null).use{c->while(c.moveToNext()){
-                if(!c.isNull(7)){delTx++;continue}
-                val cid=c.getString(4)?: ""
-                tx+=Tx(c.getString(0)?: "",c.getString(1)?: "",amount(c.getString(2),c.getLong(3)),cid,c.getLong(5),c.getString(6)?: "",catMap[cid]?.type.equals("Income",true))
+                if(!c.isNull(7)) { delTx++ } else {
+                    val cid=c.getString(4)?: ""
+                    tx+=Tx(c.getString(0)?: "",c.getString(1)?: "",amount(c.getString(2),c.getLong(3)),cid,c.getLong(5),c.getString(6)?: "",catMap[cid]?.type.equals("Income",true))
+                }
             }}
             val transfers=mutableListOf<Transfer>();var delTr=0
             db.rawQuery("SELECT _id,accountFrom,accountTo,amount,amountCents,createdOn,note,deletedOn FROM transfers",null).use{c->while(c.moveToNext()){
-                if(!c.isNull(7)){delTr++;continue}
-                transfers+=Transfer(c.getString(0)?: "",c.getString(1)?: "",c.getString(2)?: "",amount(c.getString(3),c.getLong(4)),c.getLong(5),c.getString(6)?: "")
+                if(!c.isNull(7)) { delTr++ } else {
+                    transfers+=Transfer(c.getString(0)?: "",c.getString(1)?: "",c.getString(2)?: "",amount(c.getString(3),c.getLong(4)),c.getLong(5),c.getString(6)?: "")
+                }
             }}
             return Preview(hash,tx,accounts,cats,transfers,delTx,delTr)
         } finally { db.close() }
