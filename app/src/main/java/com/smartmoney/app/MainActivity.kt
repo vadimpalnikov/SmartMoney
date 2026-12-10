@@ -120,7 +120,8 @@ private data class MoneyOperation(
     val note: String,
     val timestamp: Long,
     val currency: String = "UAH",
-    val source: String = "Наличные"
+    val source: String = "Наличные",
+    val isTransfer: Boolean = false
 )
 
 private fun loadOperations(context: Context): List<MoneyOperation> {
@@ -134,7 +135,7 @@ private fun loadOperations(context: Context): List<MoneyOperation> {
                     item.getDouble("amount"), item.getBoolean("isIncome"),
                     item.optString("category", "Другое"), item.optString("note", ""),
                     item.optLong("timestamp"), item.optString("currency", "UAH").ifBlank { "UAH" },
-                    item.optString("source", "Наличные").ifBlank { "Наличные" }
+                    item.optString("source", "Наличные").ifBlank { "Наличные" }, item.optBoolean("isTransfer", false)
                 ))
             }
         }.sortedByDescending { it.timestamp }
@@ -148,7 +149,7 @@ private fun saveOperations(context: Context, operations: List<MoneyOperation>) {
             put("amount", op.amount); put("isIncome", op.isIncome)
             put("category", op.category); put("note", op.note)
             put("timestamp", op.timestamp); put("currency", op.currency)
-            put("source", op.source)
+            put("source", op.source); put("isTransfer", op.isTransfer)
         })
     }
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
@@ -259,8 +260,8 @@ fun SmartMoneyApp() {
                         }
                         Spacer(Modifier.height(12.dp))
                         currencies.forEach { currency ->
-                            val income = operations.filter { it.currency == currency && it.isIncome }.sumOf { it.amount }
-                            val expenses = operations.filter { it.currency == currency && !it.isIncome }.sumOf { it.amount }
+                            val income = operations.filter { it.currency == currency && it.isIncome && !it.isTransfer }.sumOf { it.amount }
+                            val expenses = operations.filter { it.currency == currency && !it.isIncome && !it.isTransfer }.sumOf { it.amount }
                             if (income > 0.0 || expenses > 0.0) {
                                 Text(currency, color = Cyan, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(6.dp))
@@ -332,6 +333,46 @@ fun SmartMoneyApp() {
                     }
                     "Бюджет" -> EmptyState("Бюджеты и финансовые цели добавим следующим этапом.")
                     "Настройки" -> {
+                        MonefyImportPanel(
+                            importedHashes = preferences.getString("monefy_import_hashes", "")?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
+                            onImport = { preview ->
+                                val sourceMap = preview.accounts.associate { it.id to it.title }
+                                preview.accounts.forEach { account ->
+                                    if (account.title !in fundingSources) fundingSources.add(account.title)
+                                    if (account.currency in currencies) {
+                                        val k = balanceKey(account.title, account.currency)
+                                        openingBalances[k] = (openingBalances[k] ?: 0.0) + account.opening
+                                    }
+                                }
+                                saveCategories(context, SOURCES_KEY, fundingSources)
+                                saveOpeningBalances(context, openingBalances)
+                                preview.categories.forEach { cat ->
+                                    val target = if (cat.type.equals("Income", true)) incomeCategories else expenseCategories
+                                    if (cat.name !in target) target.add(cat.name)
+                                    saveCategories(context, if (cat.type.equals("Income", true)) INCOME_CATEGORIES_KEY else EXPENSE_CATEGORIES_KEY, target)
+                                }
+                                preview.transactions.forEach { tx ->
+                                    val account = preview.accounts.firstOrNull { it.id == tx.accountId }
+                                    val currency = account?.currency?.takeIf { it in currencies } ?: "UAH"
+                                    val category = preview.categories.firstOrNull { it.id == tx.categoryId }?.name ?: "Другое"
+                                    operations.add(MoneyOperation(tx.amount, tx.income, category, tx.note, tx.time, currency, sourceMap[tx.accountId] ?: "Наличные"))
+                                }
+                                preview.transfers.forEach { tr ->
+                                    val from = preview.accounts.firstOrNull { it.id == tr.from }
+                                    val to = preview.accounts.firstOrNull { it.id == tr.to }
+                                    val fromCurrency = from?.currency?.takeIf { it in currencies } ?: "UAH"
+                                    val toCurrency = to?.currency?.takeIf { it in currencies } ?: fromCurrency
+                                    operations.add(MoneyOperation(tr.amount, false, "Перевод", tr.note, tr.time, fromCurrency, sourceMap[tr.from] ?: "Наличные", true))
+                                    operations.add(MoneyOperation(tr.amount, true, "Перевод", tr.note, tr.time, toCurrency, sourceMap[tr.to] ?: "Наличные", true))
+                                }
+                                val sorted = operations.sortedByDescending { it.timestamp }
+                                operations.clear(); operations.addAll(sorted)
+                                saveOperations(context, operations)
+                                val hashes = (preferences.getString("monefy_import_hashes", "")?.split("|") ?: emptyList()) + preview.fingerprint
+                                preferences.edit().putString("monefy_import_hashes", hashes.distinct().joinToString("|")).apply()
+                            }
+                        )
+                        Spacer(Modifier.height(18.dp))
                         SectionTitle("Начальные балансы")
                         Spacer(Modifier.height(8.dp))
                         Text("Укажи, сколько денег уже есть в каждом источнике. Эти суммы прибавляются к операциям.", color = Muted, fontSize = 13.sp)
