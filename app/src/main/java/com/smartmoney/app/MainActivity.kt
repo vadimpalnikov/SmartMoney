@@ -30,7 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.text.NumberFormat
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -89,9 +90,14 @@ private fun saveOperations(context: Context, operations: List<MoneyOperation>) {
 }
 
 private fun money(value: Double, currency: String): String {
-    val formatter = NumberFormat.getNumberInstance(Locale("ru")).apply {
+    val symbols = DecimalFormatSymbols(Locale.US).apply {
+        groupingSeparator = ' '
+        decimalSeparator = '.'
+    }
+    val formatter = DecimalFormat("#,##0.00", symbols).apply {
         minimumFractionDigits = 2
         maximumFractionDigits = 2
+        isGroupingUsed = true
     }
     val symbol = when (currency) { "USD" -> "$"; "EUR" -> "€"; else -> "₴" }
     return if (currency == "USD") "$symbol${formatter.format(value)}" else "${formatter.format(value)} $symbol"
@@ -255,12 +261,21 @@ private fun OperationRow(operation: MoneyOperation, onClick: () -> Unit) {
     val date = remember(operation.timestamp) { SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(operation.timestamp)) }
     Row(Modifier.fillMaxWidth().background(CardBlue, RoundedCornerShape(16.dp)).clickable { onClick() }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(operation.category, color = White, fontWeight = FontWeight.SemiBold)
-            if (operation.note.isNotBlank()) Text(operation.note, color = Muted, fontSize = 12.sp)
-            Text("$date • ${operation.source}", color = Muted, fontSize = 11.sp)
+            Text(operation.category, color = White, fontWeight = FontWeight.SemiBold, maxLines = 2)
+            if (operation.note.isNotBlank()) Text(operation.note, color = Muted, fontSize = 12.sp, maxLines = 2)
+            Text("$date • ${operation.source}", color = Muted, fontSize = 11.sp, maxLines = 1)
         }
-        Text((if (operation.isIncome) "+" else "−") + money(operation.amount, operation.currency),
-            color = if (operation.isIncome) Green else Red, fontWeight = FontWeight.Bold)
+        val amountText = (if (operation.isIncome) "+" else "−") + money(operation.amount, operation.currency)
+        Text(amountText,
+            color = if (operation.isIncome) Green else Red, fontWeight = FontWeight.Bold,
+            fontSize = when {
+                amountText.length > 25 -> 9.sp
+                amountText.length > 21 -> 10.sp
+                amountText.length > 17 -> 12.sp
+                amountText.length > 13 -> 14.sp
+                else -> 16.sp
+            },
+            maxLines = 1, softWrap = false)
     }
 }
 
@@ -283,7 +298,7 @@ private fun AddOperationDialog(
 
     val categories = if (isIncome) listOf("Зарплата", "Подарки", "Дополнительный доход", "Инвестиции", "Другое")
         else listOf("Продукты", "Транспорт", "Дом", "Здоровье", "Покупки", "Развлечения", "Другое")
-    val parsed = amount.replace(',', '.').toDoubleOrNull()
+    val parsed = amount.toDoubleOrNull()
     val valid = parsed != null && parsed > 0.0
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = White, unfocusedTextColor = White,
@@ -308,7 +323,10 @@ private fun AddOperationDialog(
                 }
                 Box(Modifier.fillMaxWidth()) {
                     OutlinedTextField(
-                        value = amount, onValueChange = { amount = it }, label = { Text("Сумма") },
+                        value = amount, onValueChange = { input ->
+                            val normalized = input.filter { it.isDigit() || it == '.' }
+                            amount = if (normalized.count { it == '.' } <= 1) normalized else amount
+                        }, label = { Text("Сумма") },
                         suffix = {
                             Box {
                                 Text(
@@ -336,14 +354,21 @@ private fun AddOperationDialog(
                     )
                 }
                 Box(Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = { sourceOpen = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        border = BorderStroke(1.dp, if (sourceOpen) Cyan else Muted),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text("Источник финансирования: $source", color = White)
-                    }
+                    OutlinedTextField(
+                        value = source,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Источник финансирования") },
+                        trailingIcon = { Text("▾", color = Cyan, modifier = Modifier.clickable { sourceOpen = true }) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = White, unfocusedTextColor = White,
+                            focusedBorderColor = if (sourceOpen) Cyan else Muted,
+                            unfocusedBorderColor = if (sourceOpen) Cyan else Muted,
+                            focusedLabelColor = if (sourceOpen) Cyan else Muted,
+                            unfocusedLabelColor = Muted
+                        ),
+                        modifier = Modifier.fillMaxWidth().clickable { sourceOpen = true }
+                    )
                     DropdownMenu(
                         expanded = sourceOpen,
                         onDismissRequest = { sourceOpen = false },
@@ -360,7 +385,13 @@ private fun AddOperationDialog(
                 Box {
                     OutlinedTextField(
                         value = category, onValueChange = {}, readOnly = true, label = { Text("Категория") },
-                        colors = fieldColors,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = White, unfocusedTextColor = White,
+                            focusedBorderColor = if (menuOpen) Cyan else Muted,
+                            unfocusedBorderColor = if (menuOpen) Cyan else Muted,
+                            focusedLabelColor = if (menuOpen) Cyan else Muted,
+                            unfocusedLabelColor = Muted, cursorColor = Cyan
+                        ),
                         trailingIcon = { Text("▾", color = Cyan, modifier = Modifier.clickable { menuOpen = true }) },
                         modifier = Modifier.fillMaxWidth().clickable { menuOpen = true }
                     )
