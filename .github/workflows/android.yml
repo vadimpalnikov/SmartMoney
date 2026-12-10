@@ -1,4 +1,3 @@
-
 name: Smart Money - Build APK and AAB
 
 on:
@@ -36,26 +35,13 @@ jobs:
             "build-tools;35.0.0" \
             "platform-tools"
 
-      # Reuse one debug signing key so every APK can update the previous install.
-      - name: Restore persistent debug signing key
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: smart-money-debug-signing-v1
-
-      # Create the key on the first run so the cache action can save it afterward.
-      - name: Create debug signing key if missing
+      # The checked-in debug keystore guarantees the same APK signature on every build.
+      - name: Install fixed debug signing key
         run: |
           mkdir -p ~/.android
-          if [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore ~/.android/debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          base64 --decode signing/debug.keystore.b64 > ~/.android/debug.keystore
+          chmod 600 ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey
 
       - name: Build APK and AAB
         run: gradle --no-daemon :app:assembleDebug :app:bundleRelease
@@ -73,4 +59,3 @@ jobs:
           name: SmartMoney-AAB
           path: app/build/outputs/bundle/release/*.aab
           retention-days: 14
-          
