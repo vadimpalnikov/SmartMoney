@@ -51,6 +51,7 @@ private data class MoneyOperation(
 private fun loadOperations(context: Context): List<MoneyOperation> {
     val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         .getString(KEY, null) ?: return emptyList()
+
     return try {
         val array = JSONArray(raw)
         buildList {
@@ -72,8 +73,12 @@ private fun loadOperations(context: Context): List<MoneyOperation> {
     }
 }
 
-private fun saveOperations(context: Context, operations: List<MoneyOperation>) {
+private fun saveOperations(
+    context: Context,
+    operations: List<MoneyOperation>
+) {
     val array = JSONArray()
+
     operations.forEach {
         array.put(JSONObject().apply {
             put("amount", it.amount)
@@ -83,6 +88,7 @@ private fun saveOperations(context: Context, operations: List<MoneyOperation>) {
             put("timestamp", it.timestamp)
         })
     }
+
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         .edit().putString(KEY, array.toString()).apply()
 }
@@ -105,11 +111,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun SmartMoneyApp() {
     val context = LocalContext.current
+
     val operations = remember {
         mutableStateListOf<MoneyOperation>().apply {
             addAll(loadOperations(context))
         }
     }
+
     var tab by remember { mutableStateOf("Главная") }
     var showAdd by remember { mutableStateOf(false) }
 
@@ -165,26 +173,55 @@ fun SmartMoneyApp() {
                     .padding(horizontal = 20.dp)
             ) {
                 Spacer(Modifier.height(20.dp))
-                Text("SMART MONEY", color = Cyan, fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+
+                Text(
+                    "SMART MONEY",
+                    color = Cyan,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp
+                )
+
                 Spacer(Modifier.height(8.dp))
-                Text(tab, color = White, fontSize = 27.sp,
-                    fontWeight = FontWeight.Bold)
+
+                Text(
+                    tab,
+                    color = White,
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
                 Spacer(Modifier.height(22.dp))
 
                 when (tab) {
                     "Главная" -> {
                         BalanceCard(income - expenses)
+
                         Spacer(Modifier.height(18.dp))
+
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SummaryCard("Доходы", money(income), Green, Modifier.weight(1f))
-                            SummaryCard("Расходы", money(expenses), Red, Modifier.weight(1f))
+                            SummaryCard(
+                                "Доходы",
+                                money(income),
+                                Green,
+                                Modifier.weight(1f)
+                            )
+                            SummaryCard(
+                                "Расходы",
+                                money(expenses),
+                                Red,
+                                Modifier.weight(1f)
+                            )
                         }
+
                         Spacer(Modifier.height(24.dp))
                         SectionTitle("Последние операции")
                         Spacer(Modifier.height(12.dp))
+
                         if (operations.isEmpty()) {
-                            EmptyState("Пока нет операций.\nНажмите +, чтобы добавить первую.")
+                            EmptyState(
+                                "Пока нет операций.\nНажмите +, чтобы добавить первую."
+                            )
                         } else {
                             operations.take(5).forEach {
                                 OperationRow(it)
@@ -192,11 +229,15 @@ fun SmartMoneyApp() {
                             }
                         }
                     }
+
                     "Операции" -> {
                         SectionTitle("История операций")
                         Spacer(Modifier.height(12.dp))
+
                         if (operations.isEmpty()) {
-                            EmptyState("История пока пуста.\nНажмите +, чтобы добавить операцию.")
+                            EmptyState(
+                                "История пока пуста.\nНажмите +, чтобы добавить операцию."
+                            )
                         } else {
                             operations.forEach {
                                 OperationRow(it)
@@ -204,9 +245,16 @@ fun SmartMoneyApp() {
                             }
                         }
                     }
-                    "Бюджет" -> EmptyState("Бюджеты и финансовые цели добавим следующим этапом.")
-                    else -> EmptyState("Настройки приложения добавим следующим этапом.")
+
+                    "Бюджет" -> EmptyState(
+                        "Бюджеты и финансовые цели добавим следующим этапом."
+                    )
+
+                    else -> EmptyState(
+                        "Настройки приложения добавим следующим этапом."
+                    )
                 }
+
                 Spacer(Modifier.height(90.dp))
             }
         }
@@ -226,8 +274,12 @@ fun SmartMoneyApp() {
 
 @Composable
 private fun SectionTitle(title: String) {
-    Text(title, color = White, fontSize = 18.sp,
-        fontWeight = FontWeight.SemiBold)
+    Text(
+        title,
+        color = White,
+        fontSize = 18.sp,
+        fontWeight = FontWeight.SemiBold
+    )
 }
 
 @Composable
@@ -238,7 +290,12 @@ private fun EmptyState(message: String) {
             .padding(22.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(message, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
+        Text(
+            message,
+            color = Muted,
+            fontSize = 14.sp,
+            lineHeight = 22.sp
+        )
     }
 }
 
@@ -251,8 +308,14 @@ private fun BalanceCard(balance: Double) {
     ) {
         Text("ОБЩИЙ БАЛАНС", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
-        Text(money(balance), color = White, fontSize = 32.sp,
-            fontWeight = FontWeight.Bold)
+
+        Text(
+            money(balance),
+            color = White,
+            fontSize = 32.sp,
+            fontWeight = FontWeight.Bold
+        )
+
         Spacer(Modifier.height(14.dp))
         Text("Все счета", color = Cyan, fontSize = 13.sp)
     }
@@ -266,12 +329,18 @@ private fun SummaryCard(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier.background(CardBlue, RoundedCornerShape(18.dp)).padding(16.dp)
+        modifier.background(CardBlue, RoundedCornerShape(18.dp))
+            .padding(16.dp)
     ) {
         Text(title, color = Muted, fontSize = 13.sp)
         Spacer(Modifier.height(10.dp))
-        Text(amount, color = color, fontSize = 17.sp,
-            fontWeight = FontWeight.Bold)
+
+        Text(
+            amount,
+            color = color,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
@@ -281,6 +350,7 @@ private fun OperationRow(operation: MoneyOperation) {
         SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
             .format(Date(operation.timestamp))
     }
+
     Row(
         Modifier.fillMaxWidth()
             .background(CardBlue, RoundedCornerShape(16.dp))
@@ -288,13 +358,19 @@ private fun OperationRow(operation: MoneyOperation) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(operation.category, color = White,
-                fontWeight = FontWeight.SemiBold)
+            Text(
+                operation.category,
+                color = White,
+                fontWeight = FontWeight.SemiBold
+            )
+
             if (operation.note.isNotBlank()) {
                 Text(operation.note, color = Muted, fontSize = 12.sp)
             }
+
             Text(date, color = Muted, fontSize = 11.sp)
         }
+
         Text(
             (if (operation.isIncome) "+" else "−") + money(operation.amount),
             color = if (operation.isIncome) Green else Red,
@@ -315,66 +391,119 @@ private fun AddOperationDialog(
     var menuOpen by remember { mutableStateOf(false) }
 
     val categories = if (isIncome) {
-        listOf("Зарплата", "Подарки", "Дополнительный доход", "Инвестиции", "Другое")
+        listOf(
+            "Зарплата",
+            "Подарки",
+            "Дополнительный доход",
+            "Инвестиции",
+            "Другое"
+        )
     } else {
-        listOf("Продукты", "Транспорт", "Дом", "Здоровье",
-            "Покупки", "Развлечения", "Другое")
+        listOf(
+            "Продукты",
+            "Транспорт",
+            "Дом",
+            "Здоровье",
+            "Покупки",
+            "Развлечения",
+            "Другое"
+        )
     }
+
     val parsed = amount.replace(',', '.').toDoubleOrNull()
     val valid = parsed != null && parsed > 0.0
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CardBlue,
-        title = { Text("Новая операция", color = White, fontWeight = FontWeight.Bold) },
+        title = {
+            Text(
+                "Новая операция",
+                color = White,
+                fontWeight = FontWeight.Bold
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = !isIncome,
-                        onClick = { isIncome = false; category = "Продукты" },
+                        onClick = {
+                            isIncome = false
+                            category = "Продукты"
+                        },
                         label = { Text("Расход") }
                     )
+
                     FilterChip(
                         selected = isIncome,
-                        onClick = { isIncome = true; category = "Зарплата" },
+                        onClick = {
+                            isIncome = true
+                            category = "Зарплата"
+                        },
                         label = { Text("Доход") }
                     )
                 }
+
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { amount = it },
                     label = { Text("Сумма") },
                     suffix = { Text("₴") },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal
+                    )
                 )
+
                 Box {
                     OutlinedTextField(
                         value = category,
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Категория") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = White,
+                            unfocusedTextColor = White,
+                            focusedBorderColor = Cyan,
+                            unfocusedBorderColor = Muted,
+                            focusedLabelColor = Cyan,
+                            unfocusedLabelColor = Muted,
+                            cursorColor = Cyan
+                        ),
                         trailingIcon = {
-                            Text("▾", modifier = Modifier.clickable {
-                                menuOpen = true
-                            })
+                            Text(
+                                "▾",
+                                color = Cyan,
+                                modifier = Modifier.clickable {
+                                    menuOpen = true
+                                }
+                            )
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
                             .clickable { menuOpen = true }
                     )
+
                     DropdownMenu(
                         expanded = menuOpen,
-                        onDismissRequest = { menuOpen = false }
+                        onDismissRequest = { menuOpen = false },
+                        modifier = Modifier.background(CardBlue)
                     ) {
                         categories.forEach {
                             DropdownMenuItem(
-                                text = { Text(it) },
-                                onClick = { category = it; menuOpen = false }
+                                text = {
+                                    Text(it, color = White)
+                                },
+                                onClick = {
+                                    category = it
+                                    menuOpen = false
+                                }
                             )
                         }
                     }
                 }
+
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
