@@ -49,6 +49,24 @@ private const val PREFS = "smart_money_data"
 private const val KEY = "operations"
 private val currencies = listOf("UAH", "USD", "EUR")
 private val sources = listOf("Карта", "Наличные")
+private val defaultExpenseCategories = listOf("Продукты", "Транспорт", "Дом", "Здоровье", "Покупки", "Развлечения", "Другое")
+private val defaultIncomeCategories = listOf("Зарплата", "Подарки", "Дополнительный доход", "Инвестиции", "Другое")
+private const val EXPENSE_CATEGORIES_KEY = "expense_categories"
+private const val INCOME_CATEGORIES_KEY = "income_categories"
+
+private fun loadCategories(context: Context, key: String, defaults: List<String>): List<String> {
+    val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null) ?: return defaults
+    return try {
+        val array = JSONArray(raw)
+        (0 until array.length()).map { array.getString(it) }.filter { it.isNotBlank() }.distinct().ifEmpty { defaults }
+    } catch (_: Exception) { defaults }
+}
+
+private fun saveCategories(context: Context, key: String, categories: List<String>) {
+    val array = JSONArray()
+    categories.forEach { array.put(it) }
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(key, array.toString()).apply()
+}
 
 private fun periodStart(period: String): Long {
     val cal = Calendar.getInstance()
