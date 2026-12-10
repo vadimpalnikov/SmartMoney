@@ -257,7 +257,7 @@ private fun AddOperationDialog(
     title: String = "Новая операция"
 ) {
     var isIncome by remember(initialOperation) { mutableStateOf(initialOperation?.isIncome ?: false) }
-    var amount by remember(initialOperation) { mutableStateOf(initialOperation?.amount?.toString() ?: "") }
+    var amount by remember(initialOperation) { mutableStateOf(initialOperation?.amount?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: "") }
     var note by remember(initialOperation) { mutableStateOf(initialOperation?.note ?: "") }
     var category by remember(initialOperation) { mutableStateOf(initialOperation?.category ?: "Продукты") }
     var currency by remember(initialOperation) { mutableStateOf(initialOperation?.currency ?: "UAH") }
