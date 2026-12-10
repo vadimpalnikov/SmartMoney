@@ -6,6 +6,8 @@ on:
   push:
     branches:
       - main
+  schedule:
+    - cron: '0 3 * * 1,4'
 
 jobs:
   build:
@@ -33,6 +35,13 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0" \
             "platform-tools"
+
+      # Reuse one debug signing key so every APK can update the previous install.
+      - name: Restore persistent debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: smart-money-debug-signing-v1
 
       - name: Build APK and AAB
         run: gradle --no-daemon :app:assembleDebug :app:bundleRelease
