@@ -50,6 +50,31 @@ private const val KEY = "operations"
 private val currencies = listOf("UAH", "USD", "EUR")
 private val sources = listOf("Карта", "Наличные")
 
+private fun periodStart(period: String): Long {
+    val cal = Calendar.getInstance()
+    when (period) {
+        "День" -> Unit
+        "Неделя" -> cal.add(Calendar.DAY_OF_YEAR, -6)
+        "Месяц" -> cal.set(Calendar.DAY_OF_MONTH, 1)
+        "Год" -> cal.set(Calendar.DAY_OF_YEAR, 1)
+        else -> return 0L
+    }
+    cal.set(Calendar.HOUR_OF_DAY, 0)
+    cal.set(Calendar.MINUTE, 0)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    return cal.timeInMillis
+}
+
+private fun dayStart(value: Long): Long {
+    val cal = Calendar.getInstance().apply { timeInMillis = value }
+    cal.set(Calendar.HOUR_OF_DAY, 0)
+    cal.set(Calendar.MINUTE, 0)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    return cal.timeInMillis
+}
+
 private data class MoneyOperation(
     val amount: Double,
     val isIncome: Boolean,
