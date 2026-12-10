@@ -413,6 +413,16 @@ private fun AddOperationDialog(
     val parsed = amount.replace(',', '.').toDoubleOrNull()
     val valid = parsed != null && parsed > 0.0
 
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = White,
+        unfocusedTextColor = White,
+        focusedBorderColor = Cyan,
+        unfocusedBorderColor = Muted,
+        focusedLabelColor = Cyan,
+        unfocusedLabelColor = Muted,
+        cursorColor = Cyan
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CardBlue,
@@ -449,8 +459,9 @@ private fun AddOperationDialog(
                     value = amount,
                     onValueChange = { amount = it },
                     label = { Text("Сумма") },
-                    suffix = { Text("₴") },
+                    suffix = { Text("₴", color = White) },
                     singleLine = true,
+                    colors = fieldColors,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Decimal
                     )
@@ -462,15 +473,7 @@ private fun AddOperationDialog(
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Категория") },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = White,
-                            unfocusedTextColor = White,
-                            focusedBorderColor = Cyan,
-                            unfocusedBorderColor = Muted,
-                            focusedLabelColor = Cyan,
-                            unfocusedLabelColor = Muted,
-                            cursorColor = Cyan
-                        ),
+                        colors = fieldColors,
                         trailingIcon = {
                             Text(
                                 "▾",
@@ -508,7 +511,8 @@ private fun AddOperationDialog(
                     value = note,
                     onValueChange = { note = it },
                     label = { Text("Описание (необязательно)") },
-                    singleLine = true
+                    singleLine = true,
+                    colors = fieldColors
                 )
             }
         },
