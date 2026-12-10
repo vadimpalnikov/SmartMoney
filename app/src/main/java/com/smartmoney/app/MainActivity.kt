@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,6 +15,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,8 +125,16 @@ fun SmartMoneyApp() {
                     listOf("Главная", "Операции", "Бюджет", "Настройки").forEach { item ->
                         NavigationBarItem(
                             selected = tab == item, onClick = { tab = item },
-                            icon = { Text(when (item) { "Главная" -> "⌂"; "Операции" -> "↕"; "Бюджет" -> "◷"; else -> "⚙" }, fontSize = 20.sp) },
-                            label = { Text(item, fontSize = 10.sp) },
+                            icon = {
+                                val navIcon: ImageVector = when (item) {
+                                    "Главная" -> Icons.Outlined.Home
+                                    "Операции" -> Icons.Outlined.ReceiptLong
+                                    "Бюджет" -> Icons.Outlined.AccountBalanceWallet
+                                    else -> Icons.Outlined.Settings
+                                }
+                                Icon(navIcon, contentDescription = item, modifier = Modifier.size(27.dp))
+                            },
+                            label = { Text(item, fontSize = 12.sp, fontWeight = FontWeight.Medium) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Cyan, selectedTextColor = Cyan, indicatorColor = Navy,
                                 unselectedIconColor = Muted, unselectedTextColor = Muted
@@ -291,23 +306,54 @@ private fun AddOperationDialog(
                         if (category !in listOf("Зарплата", "Подарки", "Дополнительный доход", "Инвестиции", "Другое")) category = "Зарплата"
                     }, label = { Text("Доход") })
                 }
-                OutlinedTextField(
-                    value = amount, onValueChange = { amount = it }, label = { Text("Сумма") },
-                    suffix = { Text(when (currency) { "USD" -> "$"; "EUR" -> "€"; else -> "₴" }, color = White) },
-                    singleLine = true, colors = fieldColors, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) {
-                        OutlinedButton(onClick = { currencyOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Валюта: $currency", color = White) }
-                        DropdownMenu(expanded = currencyOpen, onDismissRequest = { currencyOpen = false }, modifier = Modifier.background(CardBlue)) {
-                            currencies.forEach { item -> DropdownMenuItem(text = { Text(item, color = White) }, onClick = { currency = item; currencyOpen = false }) }
-                        }
+                Box(Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = amount, onValueChange = { amount = it }, label = { Text("Сумма") },
+                        suffix = {
+                            Box {
+                                Text(
+                                    when (currency) { "USD" -> "$ ▾"; "EUR" -> "€ ▾"; else -> "₴ ▾" },
+                                    color = Cyan, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable { currencyOpen = true }.padding(horizontal = 4.dp, vertical = 6.dp)
+                                )
+                                DropdownMenu(
+                                    expanded = currencyOpen,
+                                    onDismissRequest = { currencyOpen = false },
+                                    modifier = Modifier.background(CardBlue)
+                                ) {
+                                    currencies.forEach { item ->
+                                        DropdownMenuItem(
+                                            text = { Text(when (item) { "USD" -> "$  USD"; "EUR" -> "€  EUR"; else -> "₴  UAH" }, color = White) },
+                                            onClick = { currency = item; currencyOpen = false }
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        singleLine = true, colors = fieldColors,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Box(Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { sourceOpen = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        border = BorderStroke(1.dp, if (sourceOpen) Cyan else Muted),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("Источник финансирования: $source", color = White)
                     }
-                    Box(Modifier.weight(1f)) {
-                        OutlinedButton(onClick = { sourceOpen = true }, modifier = Modifier.fillMaxWidth()) { Text(source, color = White) }
-                        DropdownMenu(expanded = sourceOpen, onDismissRequest = { sourceOpen = false }, modifier = Modifier.background(CardBlue)) {
-                            sources.forEach { item -> DropdownMenuItem(text = { Text(item, color = White) }, onClick = { source = item; sourceOpen = false }) }
+                    DropdownMenu(
+                        expanded = sourceOpen,
+                        onDismissRequest = { sourceOpen = false },
+                        modifier = Modifier.background(CardBlue)
+                    ) {
+                        sources.forEach { item ->
+                            DropdownMenuItem(
+                                text = { Text(item, color = White) },
+                                onClick = { source = item; sourceOpen = false }
+                            )
                         }
                     }
                 }
