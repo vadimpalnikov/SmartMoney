@@ -100,7 +100,7 @@ private fun money(value: Double, currency: String): String {
         isGroupingUsed = true
     }
     val symbol = when (currency) { "USD" -> "$"; "EUR" -> "€"; else -> "₴" }
-    return if (currency == "USD") "$symbol${formatter.format(value)}" else "${formatter.format(value)} $symbol"
+    return "$symbol ${formatter.format(value)}"
 }
 
 class MainActivity : ComponentActivity() {
