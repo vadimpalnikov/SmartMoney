@@ -166,9 +166,11 @@ fun SmartMoneyApp() {
     var tab by remember { mutableStateOf("Главная") }
     var showAdd by remember { mutableStateOf(false) }
     var editingIndex by remember { mutableIntStateOf(-1) }
-    var period by remember { mutableStateOf("Всё время") }
-    var rangeStart by remember { mutableLongStateOf(dayStart(System.currentTimeMillis())) }
-    var rangeEnd by remember { mutableLongStateOf(dayStart(System.currentTimeMillis())) }
+    val preferences = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    val savedPeriod = preferences.getString("history_period", "Всё время") ?: "Всё время"
+    var period by remember { mutableStateOf(savedPeriod.takeIf { it in listOf("День", "Неделя", "Месяц", "Год", "Интервал", "Всё время") } ?: "Всё время") }
+    var rangeStart by remember { mutableLongStateOf(preferences.getLong("history_range_start", dayStart(System.currentTimeMillis()))) }
+    var rangeEnd by remember { mutableLongStateOf(preferences.getLong("history_range_end", dayStart(System.currentTimeMillis()))) }
     var showRangePicker by remember { mutableStateOf(false) }
     var rangeStep by remember { mutableIntStateOf(0) }
     val expenseCategories = remember { mutableStateListOf<String>().apply { addAll(loadCategories(context, EXPENSE_CATEGORIES_KEY, defaultExpenseCategories)) } }
@@ -267,10 +269,12 @@ fun SmartMoneyApp() {
                                     selected = period == item,
                                     onClick = {
                                         if (item == "Интервал") {
-                                            period = item
                                             showRangePicker = true
                                             rangeStep = 0
-                                        } else period = item
+                                        } else {
+                                            period = item
+                                            preferences.edit().putString("history_period", item).apply()
+                                        }
                                     },
                                     label = { Text(item) },
                                     colors = FilterChipDefaults.filterChipColors(
@@ -325,7 +329,10 @@ fun SmartMoneyApp() {
         key(rangeStep) {
             val pickerState = rememberDatePickerState(initialSelectedDateMillis = if (rangeStep == 0) rangeStart else rangeEnd)
             DatePickerDialog(
-                onDismissRequest = { showRangePicker = false; period = "Всё время" },
+                onDismissRequest = {
+                    showRangePicker = false
+                    period = preferences.getString("history_period", "Всё время") ?: "Всё время"
+                },
                 confirmButton = {
                     TextButton(onClick = {
                         val chosen = pickerState.selectedDateMillis ?: System.currentTimeMillis()
@@ -339,10 +346,19 @@ fun SmartMoneyApp() {
                                 rangeEnd = oldStart
                             } else rangeEnd = chosen
                             showRangePicker = false
+                            period = "Интервал"
+                            preferences.edit()
+                                .putString("history_period", "Интервал")
+                                .putLong("history_range_start", rangeStart)
+                                .putLong("history_range_end", rangeEnd)
+                                .apply()
                         }
                     }) { Text(if (rangeStep == 0) "Далее" else "Готово", color = Cyan) }
                 },
-                dismissButton = { TextButton(onClick = { showRangePicker = false; period = "Всё время" }) { Text("Отмена", color = Muted) } }
+                dismissButton = { TextButton(onClick = {
+                    showRangePicker = false
+                    period = preferences.getString("history_period", "Всё время") ?: "Всё время"
+                }) { Text("Отмена", color = Muted) } }
             ) {
                 Column(Modifier.background(CardBlue)) {
                     Text(if (rangeStep == 0) "Начало периода" else "Конец периода", color = White, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
@@ -371,6 +387,11 @@ fun SmartMoneyApp() {
                 saveOperations(context, operations)
             },
             onDismiss = { editingIndex = -1 },
+            onDelete = {
+                operations.removeAt(editingIndex)
+                saveOperations(context, operations)
+                editingIndex = -1
+            },
             onSave = {
                 operations[editingIndex] = it.copy(timestamp = current.timestamp)
                 val sorted = operations.sortedByDescending { op -> op.timestamp }
@@ -591,7 +612,8 @@ private fun AddOperationDialog(
     onRenameSource: (String, String) -> Unit,
     onRenameCategory: (String, String, Boolean) -> Unit,
     initialOperation: MoneyOperation? = null,
-    title: String = "Новая операция"
+    title: String = "Новая операция",
+    onDelete: (() -> Unit)? = null
 ) {
     var isIncome by remember(initialOperation) { mutableStateOf(initialOperation?.isIncome ?: false) }
     var amount by remember(initialOperation) { mutableStateOf(initialOperation?.amount?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: "") }
@@ -604,6 +626,7 @@ private fun AddOperationDialog(
     var sourceOpen by remember { mutableStateOf(false) }
     var manageCategoriesOpen by remember { mutableStateOf(false) }
     var manageSourcesOpen by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     val categories = if (isIncome) incomeCategories else expenseCategories
@@ -724,8 +747,34 @@ private fun AddOperationDialog(
                     initialOperation?.timestamp ?: System.currentTimeMillis(), currency, source))
             }) { Text("Сохранить", color = Cyan) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = Muted) } }
+        dismissButton = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onDelete != null && initialOperation != null) {
+                    TextButton(onClick = { confirmDelete = true }) { Text("Удалить", color = Red) }
+                }
+                TextButton(onClick = onDismiss) { Text("Отмена", color = Muted) }
+            }
+        }
     )
+
+    if (confirmDelete && initialOperation != null && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            containerColor = CardBlue,
+            title = { Text("Удалить операцию?", color = White) },
+            text = {
+                val action = if (initialOperation.isIncome) "будет списана с баланса" else "будет возвращена на баланс"
+                Text(
+                    "${money(initialOperation.amount, initialOperation.currency)} $action (${initialOperation.source}).\n\nОперация будет удалена из истории.",
+                    color = White
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Удалить", color = Red) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Отмена", color = Muted) } }
+        )
+    }
 
     if (manageSourcesOpen) {
         SourceManagerDialog(
