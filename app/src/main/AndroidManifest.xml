@@ -4,8 +4,8 @@
     <application
         android:allowBackup="true"
         android:label="Smart Money"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:icon="@drawable/ic_launcher_smart_money"
+        android:roundIcon="@drawable/ic_launcher_smart_money"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:supportsRtl="true">
 
