@@ -495,8 +495,8 @@ private fun CategoryManagerDialog(
 private fun AddOperationDialog(
     onDismiss: () -> Unit,
     onSave: (MoneyOperation) -> Unit,
-    expenseCategories: List<String>,
-    incomeCategories: List<String>,
+    expenseCategories: MutableList<String>,
+    incomeCategories: MutableList<String>,
     onRenameCategory: (String, String, Boolean) -> Unit,
     initialOperation: MoneyOperation? = null,
     title: String = "Новая операция"
@@ -634,4 +634,34 @@ private fun AddOperationDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = Muted) } }
     )
+
+    if (manageCategoriesOpen) {
+        CategoryManagerDialog(
+            isIncome = isIncome,
+            categories = categories,
+            onDismiss = { manageCategoriesOpen = false },
+            onAdd = { name ->
+                if (name !in categories) {
+                    val target = if (isIncome) incomeCategories else expenseCategories
+                    target.add(name)
+                    saveCategories(context, if (isIncome) INCOME_CATEGORIES_KEY else EXPENSE_CATEGORIES_KEY, target)
+                }
+            },
+            onRename = { old, new ->
+                val target = if (isIncome) incomeCategories else expenseCategories
+                val index = target.indexOf(old)
+                if (index >= 0 && new !in target) {
+                    target[index] = new
+                    saveCategories(context, if (isIncome) INCOME_CATEGORIES_KEY else EXPENSE_CATEGORIES_KEY, target)
+                    onRenameCategory(old, new, isIncome)
+                    if (category == old) category = new
+                }
+            },
+            onDelete = { name ->
+                val target = if (isIncome) incomeCategories else expenseCategories
+                target.remove(name)
+                saveCategories(context, if (isIncome) INCOME_CATEGORIES_KEY else EXPENSE_CATEGORIES_KEY, target)
+            }
+        )
+    }
 }
