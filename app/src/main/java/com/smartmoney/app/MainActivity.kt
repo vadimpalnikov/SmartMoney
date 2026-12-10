@@ -410,6 +410,9 @@ private fun OperationRow(operation: MoneyOperation, onClick: () -> Unit) {
 private fun AddOperationDialog(
     onDismiss: () -> Unit,
     onSave: (MoneyOperation) -> Unit,
+    expenseCategories: List<String>,
+    incomeCategories: List<String>,
+    onRenameCategory: (String, String, Boolean) -> Unit,
     initialOperation: MoneyOperation? = null,
     title: String = "Новая операция"
 ) {
@@ -422,9 +425,9 @@ private fun AddOperationDialog(
     var menuOpen by remember { mutableStateOf(false) }
     var currencyOpen by remember { mutableStateOf(false) }
     var sourceOpen by remember { mutableStateOf(false) }
+    var manageCategoriesOpen by remember { mutableStateOf(false) }
 
-    val categories = if (isIncome) listOf("Зарплата", "Подарки", "Дополнительный доход", "Инвестиции", "Другое")
-        else listOf("Продукты", "Транспорт", "Дом", "Здоровье", "Покупки", "Развлечения", "Другое")
+    val categories = if (isIncome) incomeCategories else expenseCategories
     val parsed = amount.toDoubleOrNull()
     val valid = parsed != null && parsed > 0.0
     val fieldColors = OutlinedTextFieldDefaults.colors(
