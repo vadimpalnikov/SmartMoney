@@ -407,6 +407,91 @@ private fun OperationRow(operation: MoneyOperation, onClick: () -> Unit) {
 }
 
 @Composable
+private fun CategoryManagerDialog(
+    isIncome: Boolean,
+    categories: List<String>,
+    onDismiss: () -> Unit,
+    onAdd: (String) -> Unit,
+    onRename: (String, String) -> Unit,
+    onDelete: (String) -> Unit
+) {
+    var newName by remember { mutableStateOf("") }
+    var editingName by remember { mutableStateOf<String?>(null) }
+    var editedName by remember { mutableStateOf("") }
+    var deletingName by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CardBlue,
+        title = { Text(if (isIncome) "Категории доходов" else "Категории расходов", color = White) },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = newName, onValueChange = { newName = it },
+                        label = { Text("Новая категория") }, singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = White, unfocusedTextColor = White,
+                            focusedBorderColor = Cyan, unfocusedBorderColor = Muted,
+                            focusedLabelColor = Cyan, unfocusedLabelColor = Muted
+                        )
+                    )
+                    TextButton(enabled = newName.isNotBlank() && newName.trim() !in categories,
+                        onClick = { onAdd(newName.trim()); newName = "" }) { Text("Добавить", color = Cyan) }
+                }
+                categories.forEach { name ->
+                    Row(Modifier.fillMaxWidth().background(Navy, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, color = White, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { editingName = name; editedName = name }) { Text("Изм.", color = Cyan) }
+                        TextButton(onClick = { deletingName = name }) { Text("×", color = Red) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Готово", color = Cyan) }
+    )
+
+    editingName?.let { old ->
+        AlertDialog(
+            onDismissRequest = { editingName = null },
+            containerColor = CardBlue,
+            title = { Text("Переименовать категорию", color = White) },
+            text = {
+                OutlinedTextField(
+                    value = editedName, onValueChange = { editedName = it },
+                    label = { Text("Название") }, singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = White, unfocusedTextColor = White,
+                        focusedBorderColor = Cyan, unfocusedBorderColor = Muted,
+                        focusedLabelColor = Cyan, unfocusedLabelColor = Muted
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = editedName.isNotBlank() && (editedName.trim() == old || editedName.trim() !in categories),
+                    onClick = { if (editedName.trim() != old) onRename(old, editedName.trim()); editingName = null }) {
+                    Text("Сохранить", color = Cyan)
+                }
+            },
+            dismissButton = { TextButton(onClick = { editingName = null }) { Text("Отмена", color = Muted) } }
+        )
+    }
+
+    deletingName?.let { name ->
+        AlertDialog(
+            onDismissRequest = { deletingName = null },
+            containerColor = CardBlue,
+            title = { Text("Удалить категорию?", color = White) },
+            text = { Text("Старые операции останутся в истории.", color = White) },
+            confirmButton = { TextButton(onClick = { onDelete(name); deletingName = null }) { Text("Удалить", color = Red) } },
+            dismissButton = { TextButton(onClick = { deletingName = null }) { Text("Отмена", color = Muted) } }
+        )
+    }
+}
+
+@Composable
 private fun AddOperationDialog(
     onDismiss: () -> Unit,
     onSave: (MoneyOperation) -> Unit,
