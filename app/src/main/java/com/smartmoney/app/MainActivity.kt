@@ -226,6 +226,18 @@ fun SmartMoneyApp() {
                             Spacer(Modifier.height(10.dp))
                         }
                         Spacer(Modifier.height(12.dp))
+                        Text("Балансы по источникам", color = Muted, fontSize = 13.sp)
+                        Spacer(Modifier.height(10.dp))
+                        val sourceNames = (fundingSources.toList() + operations.map { it.source }).distinct()
+                        sourceNames.forEach { sourceName ->
+                            val sourceBalances = currencies.associateWith { currency ->
+                                operations.filter { it.source == sourceName && it.currency == currency }
+                                    .sumOf { if (it.isIncome) it.amount else -it.amount }
+                            }
+                            SourceBalanceCard(sourceName, sourceBalances)
+                            Spacer(Modifier.height(10.dp))
+                        }
+                        Spacer(Modifier.height(12.dp))
                         currencies.forEach { currency ->
                             val income = operations.filter { it.currency == currency && it.isIncome }.sumOf { it.amount }
                             val expenses = operations.filter { it.currency == currency && !it.isIncome }.sumOf { it.amount }
@@ -421,6 +433,27 @@ private fun BalanceCard(balance: Double, currency: String) {
         Text("БАЛАНС • $currency", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(8.dp))
         Text(money(balance, currency), color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun SourceBalanceCard(source: String, balances: Map<String, Double>) {
+    Column(
+        Modifier.fillMaxWidth().background(CardBlue, RoundedCornerShape(18.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Text(source, color = White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        currencies.forEach { currency ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(currency, color = Muted, fontSize = 13.sp)
+                Text(
+                    money(balances[currency] ?: 0.0, currency),
+                    color = White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
     }
 }
 
