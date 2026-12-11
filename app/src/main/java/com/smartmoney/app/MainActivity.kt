@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -39,6 +41,7 @@ import java.util.Locale
 import androidx.compose.foundation.horizontalScroll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 private val Navy = Color(0xFF07182D)
 private val CardBlue = Color(0xFF102B48)
@@ -205,9 +208,50 @@ fun SmartMoneyApp() {
     var searchQuery by remember { mutableStateOf("") }
     var visibleOperationsCount by remember { mutableIntStateOf(100) }
     var showResetConfirmation by remember { mutableStateOf(false) }
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
     val openingBalances = remember { mutableStateMapOf<String, Double>().apply { putAll(loadOpeningBalances(context)) } }
 
     MaterialTheme {
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            drawerContent = {
+                ModalDrawerSheet(drawerContainerColor = CardBlue) {
+                    Column(Modifier.fillMaxHeight().width(320.dp).verticalScroll(rememberScrollState()).padding(18.dp)) {
+                        Text("Балансы и счета", color = Cyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Начальные суммы и текущие остатки по каждому источнику.", color = Muted, fontSize = 13.sp)
+                        Spacer(Modifier.height(16.dp))
+                        fundingSources.forEach { sourceName ->
+                            Column(Modifier.fillMaxWidth().background(Navy, RoundedCornerShape(16.dp)).padding(12.dp)) {
+                                Text(sourceName, color = White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                                currencies.forEach { currency ->
+                                    val key = balanceKey(sourceName, currency)
+                                    val current = (openingBalances[key] ?: 0.0) + operations.filter { it.source == sourceName && it.currency == currency }.sumOf { if (it.isIncome) it.amount else -it.amount }
+                                    Text("Текущий баланс: ${money(current, currency)}", color = Cyan, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp))
+                                    OutlinedTextField(
+                                        value = openingBalances[key]?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: "",
+                                        onValueChange = { raw ->
+                                            val normalized = raw.filter { it.isDigit() || it == '.' }
+                                            if (normalized.count { it == '.' } <= 1) {
+                                                val value = normalized.toDoubleOrNull() ?: 0.0
+                                                openingBalances[key] = value
+                                                saveOpeningBalances(context, openingBalances)
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+                                        label = { Text("Начальный баланс • $currency") }, singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedBorderColor = Cyan, unfocusedBorderColor = Muted, focusedLabelColor = Cyan, unfocusedLabelColor = Muted, cursorColor = Cyan)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                        }
+                    }
+                }
+            }
+        ) {
         Scaffold(
             containerColor = Navy,
             floatingActionButton = {
@@ -241,7 +285,10 @@ fun SmartMoneyApp() {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
                 Spacer(Modifier.height(20.dp))
-                Text("SMART MONEY", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("☰", color = Cyan, fontSize = 25.sp, modifier = Modifier.clickable { scope.launch { drawerState.open() } }.padding(end = 14.dp))
+                    Text("SMART MONEY", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(tab, color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(22.dp))
@@ -340,9 +387,10 @@ fun SmartMoneyApp() {
                             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Cyan) }
                         } else if (filtered.isEmpty()) EmptyState(if (searchQuery.isNotBlank()) "По этому описанию ничего не найдено." else "За выбранный период операций нет.")
                         else {
-                            filtered.take(visibleOperationsCount).forEach { op ->
-                                OperationRow(op) { editingIndex = operations.indexOf(op) }
-                                Spacer(Modifier.height(8.dp))
+                            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 600.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(filtered.take(visibleOperationsCount)) { op ->
+                                    OperationRow(op) { editingIndex = operations.indexOf(op) }
+                                }
                             }
                             if (filtered.size > visibleOperationsCount) {
                                 OutlinedButton(onClick = { visibleOperationsCount += 100 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)) {
@@ -394,42 +442,6 @@ fun SmartMoneyApp() {
                             }
                         )
                         Spacer(Modifier.height(18.dp))
-                        SectionTitle("Начальные балансы")
-                        Spacer(Modifier.height(8.dp))
-                        Text("Укажи, сколько денег уже есть в каждом источнике. Эти суммы прибавляются к операциям.", color = Muted, fontSize = 13.sp)
-                        Spacer(Modifier.height(12.dp))
-                        fundingSources.forEach { sourceName ->
-                            Column(Modifier.fillMaxWidth().background(CardBlue, RoundedCornerShape(18.dp)).padding(14.dp)) {
-                                Text(sourceName, color = White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                                Spacer(Modifier.height(8.dp))
-                                currencies.forEach { currency ->
-                                    val key = balanceKey(sourceName, currency)
-                                    OutlinedTextField(
-                                        value = openingBalances[key]?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: "",
-                                        onValueChange = { raw ->
-                                            val normalized = raw.filter { it.isDigit() || it == '.' }
-                                            if (normalized.count { it == '.' } <= 1) {
-                                                val value = normalized.toDoubleOrNull() ?: 0.0
-                                                openingBalances[key] = value
-                                                saveOpeningBalances(context, openingBalances)
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                                        label = { Text("Начальный баланс • $currency") },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedTextColor = White, unfocusedTextColor = White,
-                                            focusedBorderColor = Cyan, unfocusedBorderColor = Muted,
-                                            focusedLabelColor = Cyan, unfocusedLabelColor = Muted,
-                                            cursorColor = Cyan
-                                        )
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(10.dp))
-                        }
-                        Spacer(Modifier.height(18.dp))
                         HorizontalDivider(color = Muted.copy(alpha = 0.35f))
                         Spacer(Modifier.height(14.dp))
                         SectionTitle("Управление данными")
@@ -443,6 +455,7 @@ fun SmartMoneyApp() {
                 }
                 Spacer(Modifier.height(90.dp))
             }
+        }
         }
     }
 
@@ -472,7 +485,14 @@ fun SmartMoneyApp() {
             text = { Text("Будут безвозвратно удалены все операции, счета, категории, источники финансирования, начальные балансы и сведения об импорте Monefy Pro. Приложение вернётся к исходному состоянию.", color = White) },
             confirmButton = { TextButton(onClick = {
                 showResetConfirmation = false
-                preferences.edit().clear().apply()
+                preferences.edit()
+                    .remove(KEY)
+                    .remove(EXPENSE_CATEGORIES_KEY)
+                    .remove(INCOME_CATEGORIES_KEY)
+                    .remove(SOURCES_KEY)
+                    .remove(OPENING_BALANCES_KEY)
+                    .remove("monefy_import_hashes")
+                    .apply()
                 operations.clear()
                 expenseCategories.clear(); expenseCategories.addAll(defaultExpenseCategories)
                 incomeCategories.clear(); incomeCategories.addAll(defaultIncomeCategories)
