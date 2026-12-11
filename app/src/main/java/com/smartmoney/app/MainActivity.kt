@@ -371,21 +371,22 @@ fun SmartMoneyApp() {
                                     if (cat.name !in target) target.add(cat.name)
                                     saveCategories(context, if (cat.type.equals("Income", true)) INCOME_CATEGORIES_KEY else EXPENSE_CATEGORIES_KEY, target)
                                 }
+                                val importedOperations = mutableListOf<MoneyOperation>()
                                 preview.transactions.forEach { tx ->
                                     val account = preview.accounts.firstOrNull { it.id == tx.accountId }
                                     val currency = account?.currency?.takeIf { it in currencies } ?: "UAH"
                                     val category = preview.categories.firstOrNull { it.id == tx.categoryId }?.name ?: "Другое"
-                                    operations.add(MoneyOperation(tx.amount, tx.income, category, tx.note, tx.time, currency, sourceMap[tx.accountId] ?: "Наличные"))
+                                    importedOperations.add(MoneyOperation(tx.amount, tx.income, category, tx.note, tx.time, currency, sourceMap[tx.accountId] ?: "Наличные"))
                                 }
                                 preview.transfers.forEach { tr ->
                                     val from = preview.accounts.firstOrNull { it.id == tr.from }
                                     val to = preview.accounts.firstOrNull { it.id == tr.to }
                                     val fromCurrency = from?.currency?.takeIf { it in currencies } ?: "UAH"
                                     val toCurrency = to?.currency?.takeIf { it in currencies } ?: fromCurrency
-                                    operations.add(MoneyOperation(tr.amount, false, "Перевод", tr.note, tr.time, fromCurrency, sourceMap[tr.from] ?: "Наличные", true))
-                                    operations.add(MoneyOperation(tr.amount, true, "Перевод", tr.note, tr.time, toCurrency, sourceMap[tr.to] ?: "Наличные", true))
+                                    importedOperations.add(MoneyOperation(tr.amount, false, "Перевод", tr.note, tr.time, fromCurrency, sourceMap[tr.from] ?: "Наличные", true))
+                                    importedOperations.add(MoneyOperation(tr.amount, true, "Перевод", tr.note, tr.time, toCurrency, sourceMap[tr.to] ?: "Наличные", true))
                                 }
-                                val sorted = operations.sortedByDescending { it.timestamp }
+                                val sorted = (operations.toList() + importedOperations).sortedByDescending { it.timestamp }
                                 operations.clear(); operations.addAll(sorted)
                                 saveOperations(context, operations)
                                 val hashes = (preferences.getString("monefy_import_hashes", "")?.split("|") ?: emptyList()) + preview.fingerprint
