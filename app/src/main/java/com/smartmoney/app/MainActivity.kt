@@ -37,6 +37,8 @@ import java.util.Date
 import java.util.Calendar
 import java.util.Locale
 import androidx.compose.foundation.horizontalScroll
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val Navy = Color(0xFF07182D)
 private val CardBlue = Color(0xFF102B48)
@@ -180,7 +182,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun SmartMoneyApp() {
     val context = LocalContext.current
-    val operations = remember { mutableStateListOf<MoneyOperation>().apply { addAll(loadOperations(context)) } }
+    val operations = remember { mutableStateListOf<MoneyOperation>() }
+    var operationsLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val restored = withContext(Dispatchers.IO) { loadOperations(context) }
+        operations.addAll(restored)
+        operationsLoaded = true
+    }
     var tab by remember { mutableStateOf("Главная") }
     var showAdd by remember { mutableStateOf(false) }
     var editingIndex by remember { mutableIntStateOf(-1) }
@@ -195,6 +203,8 @@ fun SmartMoneyApp() {
     val incomeCategories = remember { mutableStateListOf<String>().apply { addAll(loadCategories(context, INCOME_CATEGORIES_KEY, defaultIncomeCategories)) } }
     val fundingSources = remember { mutableStateListOf<String>().apply { addAll(loadSources(context)) } }
     var searchQuery by remember { mutableStateOf("") }
+    var visibleOperationsCount by remember { mutableIntStateOf(100) }
+    var showResetConfirmation by remember { mutableStateOf(false) }
     val openingBalances = remember { mutableStateMapOf<String, Double>().apply { putAll(loadOpeningBalances(context)) } }
 
     MaterialTheme {
@@ -325,10 +335,20 @@ fun SmartMoneyApp() {
                             }
                         }.filter { op -> searchQuery.isBlank() || op.note.contains(searchQuery.trim(), ignoreCase = true) }
                             .sortedByDescending { it.timestamp }
-                        if (filtered.isEmpty()) EmptyState(if (searchQuery.isNotBlank()) "По этому описанию ничего не найдено." else "За выбранный период операций нет.")
-                        else filtered.forEach { op ->
-                            OperationRow(op) { editingIndex = operations.indexOf(op) }
-                            Spacer(Modifier.height(8.dp))
+                        LaunchedEffect(period, searchQuery) { visibleOperationsCount = 100 }
+                        if (!operationsLoaded) {
+                            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Cyan) }
+                        } else if (filtered.isEmpty()) EmptyState(if (searchQuery.isNotBlank()) "По этому описанию ничего не найдено." else "За выбранный период операций нет.")
+                        else {
+                            filtered.take(visibleOperationsCount).forEach { op ->
+                                OperationRow(op) { editingIndex = operations.indexOf(op) }
+                                Spacer(Modifier.height(8.dp))
+                            }
+                            if (filtered.size > visibleOperationsCount) {
+                                OutlinedButton(onClick = { visibleOperationsCount += 100 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)) {
+                                    Text("Показать ещё (${filtered.size - visibleOperationsCount} осталось)")
+                                }
+                            }
                         }
                     }
                     "Бюджет" -> EmptyState("Бюджеты и финансовые цели добавим следующим этапом.")
@@ -408,6 +428,15 @@ fun SmartMoneyApp() {
                             }
                             Spacer(Modifier.height(10.dp))
                         }
+                        Spacer(Modifier.height(18.dp))
+                        HorizontalDivider(color = Muted.copy(alpha = 0.35f))
+                        Spacer(Modifier.height(14.dp))
+                        SectionTitle("Управление данными")
+                        Text("Полностью удалит операции, счета, категории, источники финансирования, начальные балансы и историю импорта.", color = Muted, fontSize = 13.sp)
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = { showResetConfirmation = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Red), border = BorderStroke(1.dp, Red)) {
+                            Text("Полный сброс данных")
+                        }
                     }
                     else -> EmptyState("Раздел пока не настроен.")
                 }
@@ -434,6 +463,30 @@ fun SmartMoneyApp() {
         onDismiss = { showAdd = false },
         onSave = { operations.add(0, it); saveOperations(context, operations); showAdd = false }
     )
+
+    if (showResetConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirmation = false }, containerColor = CardBlue,
+            title = { Text("Полностью очистить Smart Money?", color = White) },
+            text = { Text("Будут безвозвратно удалены все операции, счета, категории, источники финансирования, начальные балансы и сведения об импорте Monefy Pro. Приложение вернётся к исходному состоянию.", color = White) },
+            confirmButton = { TextButton(onClick = {
+                showResetConfirmation = false
+                preferences.edit().clear().apply()
+                operations.clear()
+                expenseCategories.clear(); expenseCategories.addAll(defaultExpenseCategories)
+                incomeCategories.clear(); incomeCategories.addAll(defaultIncomeCategories)
+                fundingSources.clear(); fundingSources.addAll(defaultSources)
+                openingBalances.clear()
+                saveCategories(context, EXPENSE_CATEGORIES_KEY, defaultExpenseCategories)
+                saveCategories(context, INCOME_CATEGORIES_KEY, defaultIncomeCategories)
+                saveCategories(context, SOURCES_KEY, defaultSources)
+                saveOpeningBalances(context, emptyMap())
+                period = "Всё время"; searchQuery = ""; visibleOperationsCount = 100
+                editingIndex = -1; tab = "Главная"
+            }) { Text("Удалить всё", color = Red) } },
+            dismissButton = { TextButton(onClick = { showResetConfirmation = false }) { Text("Отмена", color = Muted) } }
+        )
+    }
 
     if (showRangePicker) {
         key(rangeStep) {
